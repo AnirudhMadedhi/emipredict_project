@@ -1,7 +1,9 @@
 # streamlit_app.py
 import streamlit as st
 import pandas as pd, os, joblib
+import mlflow
 from pathlib import Path
+from mlflow.entities import ViewType
 st.set_page_config(page_title="EMIPredict AI", layout="wide")
 MODEL_CLS = "models/best_classification_model.pkl"
 MODEL_REG = "models/best_regression_model.pkl"
@@ -96,18 +98,114 @@ else:
             st.write("Regression predicted max_monthly_emi:", float(reg_pred[0]))
 st.markdown('---')
 st.subheader("MLflow runs (local mlruns/)")
-if os.path.exists("mlruns"):
+MLRUNS_PATH = Path(r"C:\emipredict_project\mlruns")  # 👈 YOUR REAL PATH HERE
+
+if MLRUNS_PATH.exists():
     try:
-        import mlflow
-        from mlflow.entities import ViewType
-        client = mlflow.tracking.MlflowClient(tracking_uri="file://" + os.path.abspath("mlruns"))
-        experiments = client.list_experiments()
-        for exp in experiments:
-            st.markdown(f"**Experiment:** {exp.name} (id: {exp.experiment_id})")
-            runs = client.search_runs(experiment_ids=[exp.experiment_id], filter_string="", run_view_type=ViewType.ACTIVE_RUNS, max_results=10)
-            for r in runs:
-                st.write(f"- run_id: {r.info.run_id} metrics: {r.data.metrics}")
+        mlflow.set_tracking_uri(f"file:///{MLRUNS_PATH.as_posix()}")
+        client = mlflow.tracking.MlflowClient()
+        EXPERIMENT_ID = "2"
+
+        experiments = client.search_experiments(EXPERIMENT_ID)
+
+        if not experiments:
+            st.info("No MLflow experiments found yet.")
+        else:
+            for exp in experiments:
+                st.markdown(f"**Experiment:** {exp.name} (id: {exp.experiment_id})")
+
+                runs = client.search_runs(
+                    experiment_ids=[exp.experiment_id],
+                    run_view_type=ViewType.ACTIVE_ONLY,
+                    max_results=10,
+                    order_by=["attributes.start_time DESC"]
+                )
+
+                for r in runs:
+                    st.write(
+                        f"- run_id: {r.info.run_id} | "
+                        f"status: {r.info.status} | "
+                        f"metrics: {r.data.metrics}"
+                    )
+
     except Exception as e:
-        st.write("MLflow read error:", e)
+        st.error(f"MLflow read error: {e}")
 else:
-    st.info("No mlruns/ directory found yet. Run training to generate MLflow runs.")
+    st.info("No mlruns/ directory found yet.")
+# MLRUNS_PATH = Path(__file__).resolve().parent / "mlruns"
+
+# if MLRUNS_PATH.exists():
+#     try:
+#         # mlflow.set_tracking_uri(MLRUNS_PATH.as_posix())
+#         mlflow.set_tracking_uri(f"file:///{MLRUNS_PATH.as_posix()}")
+#         client = mlflow.tracking.MlflowClient()
+
+#         experiments = client.search_experiments()
+
+#         if not experiments:
+#             st.info("No MLflow experiments found yet.")
+#         else:
+#             for exp in experiments:
+#                 st.markdown(f"**Experiment:** {exp.name} (id: {exp.experiment_id})")
+
+#                 runs = client.search_runs(
+#                     experiment_ids=[exp.experiment_id],
+#                     run_view_type=ViewType.ACTIVE_ONLY,
+#                     max_results=10,
+#                     order_by=["attributes.start_time DESC"]
+#                 )
+
+#                 if not runs:
+#                     st.write("No runs found.")
+#                 else:
+#                     for r in runs:
+#                         st.write(
+#                             f"- run_id: {r.info.run_id} | "
+#                             f"status: {r.info.status} | "
+#                             f"metrics: {r.data.metrics}"
+#                         )
+
+#     except Exception as e:
+#         st.error(f"MLflow read error: {e}")
+
+# else:
+#     st.info("No mlruns/ directory found yet. Run training to generate MLflow runs.")
+# if os.path.exists("mlruns"):
+#     try:
+#         import mlflow
+#         from mlflow.entities import ViewType
+
+#         # ✅ Windows-safe MLflow setup
+#         mlflow.set_tracking_uri("mlruns")
+#         client = mlflow.tracking.MlflowClient()
+
+#         experiments = client.search_experiments()
+
+#         if not experiments:
+#             st.info("No MLflow experiments found yet.")
+#         else:
+#             for exp in experiments:
+#                 st.markdown(f"**Experiment:** {exp.name} (id: {exp.experiment_id})")
+
+#                 runs = client.search_runs(
+#                     experiment_ids=[exp.experiment_id],
+#                     run_view_type=ViewType.ACTIVE_ONLY,
+#                     max_results=10,
+#                     order_by=["attributes.start_time DESC"]
+#                 )
+
+#                 if not runs:
+#                     st.write("No runs found.")
+#                 else:
+#                     for r in runs:
+#                         st.write(
+#                             f"- run_id: {r.info.run_id} | "
+#                             f"status: {r.info.status} | "
+#                             f"metrics: {r.data.metrics}"
+#                         )
+
+#     except Exception as e:
+#         st.error(f"MLflow read error: {e}")
+
+# else:
+#     st.info("No mlruns/ directory found yet. Run training to generate MLflow runs.")
