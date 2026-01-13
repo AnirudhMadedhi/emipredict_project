@@ -49,8 +49,39 @@ else:
             val = df[col].iloc[0]
             input_vals[col] = st.sidebar.text_input(col, value=str(val))
     if st.sidebar.button("Predict single record"):
+        # rec = {k: pd.to_numeric(v, errors='ignore') for k,v in input_vals.items()}
+        # single = pd.DataFrame([rec])
         rec = {k: pd.to_numeric(v, errors='ignore') for k,v in input_vals.items()}
+
+        # -----------------------------
+        # Derived feature engineering
+        # -----------------------------
+        monthly_income = (
+            rec.get("monthly_salary", 0)
+        )
+
+        monthly_expenses = (
+            rec.get("monthly_rent", 0)
+            + rec.get("school_fees", 0)
+            + rec.get("college_fees", 0)
+            + rec.get("travel_expenses", 0)
+            + rec.get("groceries_utilities", 0)
+            + rec.get("other_monthly_expenses", 0)
+        )
+
+        total_monthly_debt = (
+            rec.get("current_emi_amount", 0)
+            + rec.get("existing_loans", 0)
+        )
+
+        income_safe = max(monthly_income, 1)
+
+        rec["expense_to_income"] = monthly_expenses / income_safe
+        rec["debt_to_income"] = total_monthly_debt / income_safe
+        rec["affordability"] = monthly_income - monthly_expenses - total_monthly_debt
+
         single = pd.DataFrame([rec])
+
         if not Path(MODEL_CLS).exists() or not Path(MODEL_REG).exists():
             st.warning("Best models not found in models/. Run training or upload models.")
         else:
